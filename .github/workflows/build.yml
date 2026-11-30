@@ -1,0 +1,41 @@
+name: Build K-SUM watch face APK
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project
+        run: unzip -o KSUM.zip
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Build APK
+        working-directory: KSUM
+        run: gradle :watchface:assembleDebug --stacktrace
+
+      - name: Publish APK as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp KSUM/watchface/build/outputs/apk/debug/watchface-debug.apk K-SUM.apk
+          gh release create "build-${{ github.run_number }}" K-SUM.apk \
+            --title "K-SUM build ${{ github.run_number }}" \
+            --notes "Download K-SUM.apk and install it on the watch with Bugjaeger or Wear Installer 2." \
+            --latest
+            
