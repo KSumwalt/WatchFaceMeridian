@@ -11,12 +11,12 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Unpack project
         run: unzip -o KSUM.zip
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: "17"
@@ -27,7 +27,16 @@ jobs:
 
       - name: Build APK
         working-directory: KSUM
-        run: gradle :watchface:assembleDebug --stacktrace
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! gradle :watchface:assembleDebug 2>&1 | tee ../build.log; then
+            # Surface the real error as annotations, which show on the public run page
+            grep -E "error:|ERROR:|What went wrong|^> |Exception|FAILED" ../build.log | head -25 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Publish APK as a release
         env:
@@ -38,4 +47,3 @@ jobs:
             --title "K-SUM build ${{ github.run_number }}" \
             --notes "Download K-SUM.apk and install it on the watch with Bugjaeger or Wear Installer 2." \
             --latest
-            
